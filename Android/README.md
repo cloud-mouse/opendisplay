@@ -8,6 +8,12 @@ Supports Android 5.0 (API 21) and later, so old tablets can be second screens
 too. Newer platform features (decoder low-latency mode, display cutouts,
 immersive insets) are used when present.
 
+## 安装本分支的中文开发版
+
+安装 JDK 17、Android SDK 36 和 Build Tools 35.0.0。配置好 `ANDROID_HOME` 后，在本目录执行 `./gradlew :app:assembleDebug :app:testDebugUnitTest`。连接已授权调试的手机，运行 `adb -d install -r app/build/outputs/apk/debug/app-debug.apk`。
+
+打开 **OpenDisplay Dev**。中文系统会显示中文。Android 13 及以上也可以从系统的应用语言设置中选择简体中文。手动连接时，在 **设置与帮助** 的 **连接状态** 下查看 Wi-Fi 的 IPv4 地址。接收画面时请保持应用在前台。
+
 ## What works
 
 - Discovery over Wi-Fi: advertises `_opensidecar._tcp` with the TXT `id`/`pv`

@@ -38,7 +38,7 @@ class LogDialog : DialogFragment() {
             setOnMenuItemClickListener {
                 startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
-                    putExtra(Intent.EXTRA_SUBJECT, "OpenDisplay connection log")
+                    putExtra(Intent.EXTRA_SUBJECT, getString(R.string.log_subject))
                     putExtra(Intent.EXTRA_TEXT, log)
                 }, null))
                 true

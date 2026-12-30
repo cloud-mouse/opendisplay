@@ -50,4 +50,17 @@
     <string name="link_website">OpenDisplay.app</string>
     <string name="link_github">GitHub: peetzweg/opendisplay</string>
     <string name="link_kofi">Support OpenDisplay on Ko-fi</string>
+    <string name="kind_phone">phone</string>
+    <string name="kind_tablet">tablet</string>
+    <string name="log_subject">OpenDisplay connection log</string>
+    <string name="unknown_stream">stream ?</string>
+    <string name="stats_rate">fps %1$.0f  %2$.1f Mb/s</string>
+    <string name="stats_latency">e2e p50 %1$s  p95 %2$s ms</string>
+    <string name="stats_decode">decode p50 %1$s ms  rtt %2$s ms</string>
+    <string name="stats_decoder">decoder %1$s  drops %2$d</string>
+    <string name="stats_sender">sender cap %1$d fps  enc drops %2$d  net drops %3$d</string>
+    <string name="stats_summary">%1$s, %2$.0f fps</string>
+    <string name="decoder_unavailable">No %1$s decoder: %2$s</string>
+    <string name="decoder_failed">Decoder setup failed: %1$s</string>
+    <string name="row_address">IPv4 address</string>
 </resources>

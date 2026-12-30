@@ -30,7 +30,7 @@ class VideoDecoder(private val callbacks: Callbacks) {
         fun onVideoSize(width: Int, height: Int)
         /** [receivedNanos] when the frame left the socket, [captureMs] sender telemetry. */
         fun onFrameRendered(receivedNanos: Long, captureMs: Double?)
-        fun onDecoderError(message: String)
+        fun onDecoderError(codec: String?, detail: String)
     }
 
     private sealed class Work {
@@ -295,7 +295,7 @@ class VideoDecoder(private val callbacks: Callbacks) {
         val created = try {
             takeSpare() ?: MediaCodec.createDecoderByType(codec.mime)
         } catch (e: Exception) {
-            callbacks.onDecoderError("No ${codec.wire.uppercase()} decoder: ${e.message}")
+            callbacks.onDecoderError(codec.wire.uppercase(), e.message ?: e.javaClass.simpleName)
             return false
         }
         if (Build.VERSION.SDK_INT >= 30) {
@@ -317,7 +317,7 @@ class VideoDecoder(private val callbacks: Callbacks) {
             true
         } catch (e: Exception) {
             created.release()
-            callbacks.onDecoderError("Decoder setup failed: ${e.message}")
+            callbacks.onDecoderError(null, e.message ?: e.javaClass.simpleName)
             Log.w(TAG, "configure failed", e)
             false
         }

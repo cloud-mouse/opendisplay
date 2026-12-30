@@ -95,6 +95,10 @@ class SettingsDialog : DialogFragment() {
 
             screen.category(R.string.section_status) {
                 addPreference(info(R.string.row_listening, getString(R.string.row_listening_value)))
+                val addresses = DeviceIdentity.ipv4Addresses()
+                if (addresses.isNotEmpty()) {
+                    addPreference(info(R.string.row_address, addresses.joinToString("\n")))
+                }
                 connection = info(R.string.row_connection, null).also { addPreference(it) }
                 stream = info(R.string.row_stream, null).also { addPreference(it) }
             }

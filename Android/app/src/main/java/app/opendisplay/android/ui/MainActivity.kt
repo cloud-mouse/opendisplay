@@ -202,8 +202,10 @@ class MainActivity : AppCompatActivity(), ReceiverServer.Listener, VideoDecoder.
         refreshIdle()
     }
 
-    /** "phone" / "tablet" for UI text, like iOS's iPhone / iPad. */
-    private fun uiKind() = DeviceIdentity.deviceKind(this).removePrefix("Android ")
+    // Keep the receiver's device kind on the wire independent of its UI language.
+    private fun uiKind() = getString(
+        if (resources.configuration.smallestScreenWidthDp >= 600) R.string.kind_tablet else R.string.kind_phone
+    )
 
     private fun showSettings() {
         if (supportFragmentManager.findFragmentByTag(SETTINGS) != null) return
@@ -238,7 +240,7 @@ class MainActivity : AppCompatActivity(), ReceiverServer.Listener, VideoDecoder.
     override val isConnected: Boolean get() = connected
     override val streamSummary: String?
         get() = streamInfo?.let { info ->
-            if (hasPicture) "$info, %.0f fps".format(java.util.Locale.US, stats.lastSummary.fps) else info
+            if (hasPicture) getString(R.string.stats_summary, info, stats.lastSummary.fps) else info
         }
     override val uiKind: String get() = uiKind()
 
@@ -816,9 +818,13 @@ class MainActivity : AppCompatActivity(), ReceiverServer.Listener, VideoDecoder.
     @Volatile private var hasPictureFlag = false
     @Volatile private var destroyed = false
 
-    override fun onDecoderError(message: String) {
-        Log.w(TAG, message)
-        main.post { idleView.setStatus(message, connected) }
+    override fun onDecoderError(codec: String?, detail: String) {
+        Log.w(TAG, if (codec == null) "Decoder setup failed: $detail" else "No $codec decoder: $detail")
+        main.post {
+            val message = if (codec == null) getString(R.string.decoder_failed, detail)
+                else getString(R.string.decoder_unavailable, codec, detail)
+            idleView.setStatus(message, connected)
+        }
     }
 
     // endregion
@@ -829,14 +835,14 @@ class MainActivity : AppCompatActivity(), ReceiverServer.Listener, VideoDecoder.
             if (statsText.visibility == View.VISIBLE) {
                 val health = senderHealth
                 statsText.text = buildString {
-                    append(streamInfo ?: "stream ?").append("  ").append(transport).append('\n')
-                    append("fps %.0f  %.1f Mb/s\n".format(java.util.Locale.US, s.fps, s.mbps))
-                    append("e2e p50 %s  p95 %s ms\n".format(java.util.Locale.US, fmt(s.e2e50), fmt(s.e2e95)))
-                    append("decode p50 %s ms  rtt %s ms\n".format(java.util.Locale.US, fmt(s.dec50), fmt(server.clock.lastRttMs)))
-                    append("decoder ${decoder.codecName ?: "-"}  drops ${decoder.droppedFrames}")
+                    append(streamInfo ?: getString(R.string.unknown_stream)).append("  ").append(transport).append('\n')
+                    appendLine(getString(R.string.stats_rate, s.fps, s.mbps))
+                    appendLine(getString(R.string.stats_latency, fmt(s.e2e50), fmt(s.e2e95)))
+                    appendLine(getString(R.string.stats_decode, fmt(s.dec50), fmt(server.clock.lastRttMs)))
+                    append(getString(R.string.stats_decoder, decoder.codecName ?: "-", decoder.droppedFrames))
                     health?.let {
-                        append("\nsender cap ${it.optInt("capFps")} fps  enc drops ${it.optInt("encDrops")}" +
-                            "  net drops ${it.optInt("netDrops")}")
+                        append('\n').append(getString(R.string.stats_sender, it.optInt("capFps"),
+                            it.optInt("encDrops"), it.optInt("netDrops")))
                     }
                 }
             }
