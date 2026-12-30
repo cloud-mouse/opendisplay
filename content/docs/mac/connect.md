@@ -53,6 +53,15 @@ WiFi needs the Local Network permission on both sides; see
 [Permissions](/docs/mac/install/#permissions). If a device does not appear,
 see [Troubleshooting](/docs/mac/troubleshooting/).
 
+### Connect by IP in the Simplified Chinese fork
+
+If discovery fails, open **Settings & Help** on the Android Dev receiver and
+find its Wi-Fi IPv4 address under **Status**. In the Mac Dev app, enter the
+address under **Devices** and choose **Connect by IP** (通过 IP 连接). This
+uses TCP port 9000 and accepts private IPv4 addresses. The field remembers the
+last address. Check that it still belongs to your device before connecting.
+The app does not automatically dial a saved manual address at launch.
+
 ## The Devices list
 
 ![A connected device row in the Devices list: a green dot, the name Spare Mac, the line "Cable · Extending to Mac (3024×1900)", a button with two diagonal arrows and a Disconnect button](/docs/mac/sender-device-row@2x.webp)

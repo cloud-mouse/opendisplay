@@ -686,6 +686,12 @@ export default function App() {
               from source with your own (free) Apple developer account in a few minutes.</p>
             </details>
             <details>
+              <summary>中文版搜不到安卓手机，怎样通过 Wi-Fi 连接？</summary>
+              <p>本分支的 OpenDisplay Dev 支持手动连接。让手机和 Mac 连接同一 Wi-Fi，
+              在手机的“设置与帮助”里查看本机 IPv4 地址。在 Mac 的“设备”下填入地址，
+              点“通过 IP 连接”，再选择“扩展”。</p>
+            </details>
+            <details>
               <summary>Why do I see the purple screen-recording indicator on my Mac?</summary>
               <p>macOS shows that privacy indicator for <em>every</em> app that captures the screen —
               Duet, Luna, OBS and Zoom included. Apple Sidecar avoids it only because it's built into
