@@ -98,7 +98,9 @@ final class PortalPushLip {
     }
 
     static func systemLook() -> PortalLipLook {
+        #if compiler(>=6.2)
         if #available(macOS 26, *) { return PortalGlassLook() }
+        #endif
         return PortalBellLook()
     }
 
@@ -433,6 +435,7 @@ struct PortalDrop: Equatable {
     }
 }
 
+#if compiler(>=6.2)
 /// The drop in the system's glass: a dome out of the edge and, while the
 /// hand pushes, a bead under the pointer, which the glass runs together.
 @available(macOS 26, *)
@@ -568,6 +571,8 @@ final class PortalGlassLook: PortalLipLook {
         glass.cornerRadius = min(frame.width, frame.height) / 2
     }
 }
+
+#endif
 
 // MARK: - The lip (before macOS 26)
 

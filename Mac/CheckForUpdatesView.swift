@@ -19,13 +19,16 @@ struct CheckForUpdatesView: View {
     @ObservedObject private var viewModel: CheckForUpdatesViewModel
     private let updater: SPUUpdater
 
-    init(updater: SPUStandardUpdaterController) {
+    private let title: String
+
+    init(updater: SPUStandardUpdaterController, title: String = "Check for Updates…") {
+        self.title = title
         self.updater = updater.updater
         self.viewModel = CheckForUpdatesViewModel(updater: updater.updater)
     }
 
     var body: some View {
-        Button("Check for Updates…") { updater.checkForUpdates() }
+        Button(title) { updater.checkForUpdates() }
             .controlSize(.small)
             .disabled(!viewModel.canCheckForUpdates)
     }

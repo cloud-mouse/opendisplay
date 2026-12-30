@@ -1,7 +1,9 @@
 import SwiftUI
 import Network
 import Combine
+#if canImport(Sparkle)
 import Sparkle
+#endif
 
 /// How the app presents itself. One bundle, switched at runtime via the
 /// activation policy — like Raycast/Hammerspoon style background agents.
@@ -27,30 +29,37 @@ struct OpenSidecarMacApp: App {
             get: { controller.presentation == .menuBar },
             set: { _ in }
         )) {
-            ContentView(controller: controller, updater: appDelegate.updater)
+            ContentView(controller: controller)
         } label: {
             // OpenDisplay's own mark, the two devices of the app icon,
             // filled while a session runs. Template images: the menu bar
             // tints them.
+            #if LOCAL_SENDER
+            // With Command Line Tools there is no asset catalog compiler.
+            Image(systemName: controller.running ? "rectangle.on.rectangle.fill" : "rectangle.on.rectangle")
+            #else
             Image(controller.running ? "OpenDisplaySymbolFilled" : "OpenDisplaySymbol")
+            #endif
         }
         .menuBarExtraStyle(.window)
     }
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    #if canImport(Sparkle)
     // Sparkle's standard updater. `startingUpdater: true` boots the updater
     // immediately so scheduled background checks (SUEnableAutomaticChecks)
     // run; the menu item drives manual "Check for Updates…". Held for the
     // app's lifetime here so every window (menu bar + control window) shares
     // one updater instance.
-    let updater = SPUStandardUpdaterController(
+    static let updater = SPUStandardUpdaterController(
         startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
+    #endif
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // Hand the updater to the control window, which is built outside the
-        // SwiftUI App scene (NSHostingView), so it can offer the same button.
-        MainWindow.updater = updater
+        #if canImport(Sparkle)
+        _ = Self.updater
+        #endif
         let presentation = SenderController.shared.presentation
         NSApp.setActivationPolicy(presentation == .dock ? .regular : .accessory)
         if presentation != .menuBar {
@@ -71,9 +80,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 @MainActor
 enum MainWindow {
     private static var window: NSWindow?
-    // Set once at launch by AppDelegate so the control window can share the
-    // app's single Sparkle updater.
-    static var updater: SPUStandardUpdaterController?
 
     static func show() {
         if window == nil {
@@ -83,8 +89,7 @@ enum MainWindow {
                 backing: .buffered, defer: false)
             w.title = "OpenDisplay"
             w.contentView = NSHostingView(
-                rootView: ContentView(controller: SenderController.shared,
-                                      updater: updater))
+                rootView: ContentView(controller: SenderController.shared))
             w.isReleasedWhenClosed = false
             w.center()
             window = w
@@ -97,11 +102,13 @@ enum MainWindow {
 enum ConnectionTarget: Hashable {
     case usb(udid: String?)           // wired via built-in usbmuxd; nil = first device
     case wifi(NWBrowser.Result)       // discovered via Bonjour
+    case manual(ReceiverAddress)     // explicitly selected local Wi-Fi address
 
     /// Stable identity for sessions and persistence — survives Bonjour
     /// re-discovery (fresh NWBrowser.Result) and USB replugs (new DeviceID).
     var sessionID: String {
         switch self {
+        case .manual(let address): return "manual:\(address.value)"
         case .usb(let udid): return "usb:\(udid ?? "first")"
         case .wifi(let result):
             if case .service(let name, _, _, _) = result.endpoint { return "wifi:\(name)" }
@@ -188,7 +195,8 @@ final class DeviceSession: ObservableObject, Identifiable {
         self.name = name
         self.sender = sender
         if case .usb(let udid) = target {
-            onUSB = true
+            // The nil target is the command-line TCP override (-host).
+            onUSB = udid != nil
             usbUDID = udid
         } else {
             onUSB = false
@@ -423,7 +431,11 @@ final class SenderController: ObservableObject {
     private func activeSession(coveringUSB device: UsbmuxDevice) -> DeviceSession? {
         if let direct = session(for: "usb:\(device.udid)"), !direct.failed { return direct }
         return sessions.first { s in
-            guard !s.failed, case .wifi(let result) = s.target else { return false }
+            guard !s.failed else { return false }
+            if case .manual = s.target, let id = s.deviceID {
+                return installIDByUDID[device.udid] == id
+            }
+            guard case .wifi(let result) = s.target else { return false }
             if let id = installIDByUDID[device.udid],
                s.deviceID == id || txtID(of: result) == id { return true }
             return serviceName(of: result) != nil && device.name == serviceName(of: result)
@@ -438,8 +450,9 @@ final class SenderController: ObservableObject {
             return direct
         }
         return sessions.first { s in
-            guard !s.failed, case .usb(let udid) = s.target else { return false }
+            guard !s.failed else { return false }
             if let id = txtID(of: result), s.deviceID == id { return true }
+            guard case .usb(let udid) = s.target else { return false }
             if let udid, let device = usbDevices.first(where: { $0.udid == udid }),
                sameDevice(result, device) { return true }
             // Browse results routinely lack their TXT record and the USB
@@ -468,6 +481,7 @@ final class SenderController: ObservableObject {
                 // usbDisabled gates auto-connecting a device, not the
                 // transport of a session the user deliberately has running —
                 // however it was started, the cable is better: take it.
+                if case .manual = covering.target { continue }
                 upgradeToUSB(covering, device: device)
             } else if !usbDisabled.contains("usb:\(device.udid)"), connectsOnAttach(device) {
                 connect(to: .usb(udid: device.udid))
@@ -595,6 +609,9 @@ final class SenderController: ObservableObject {
     /// overlapping browse events at worst repeat an idempotent call.
     private func endSessionsWhoseServiceVanished() {
         for session in sessions where !session.onUSB {
+            // Address-based connections never depend on service announcements.
+            if case .manual = session.target { continue }
+            if case .usb(nil) = session.target { continue }
             guard wifiService(for: session) == nil else { continue }
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self, weak session] in
                 guard let self, let session,
@@ -647,6 +664,7 @@ final class SenderController: ObservableObject {
     /// UI shows transports separately).
     func label(for target: ConnectionTarget) -> String {
         switch target {
+        case .manual(let address): return address.value
         case .usb(let udid):
             if let device = usbDevices.first(where: { $0.udid == udid }), let name = device.name {
                 return name
@@ -713,6 +731,7 @@ final class SenderController: ObservableObject {
 
         // Connecting a device clears its "don't auto-connect" state.
         switch target {
+        case .manual: break
         case .usb(let udid):
             usbDisabled.remove(id)
             if userInitiated, let udid { receiverClosedOnCable.remove(udid) }
@@ -732,6 +751,8 @@ final class SenderController: ObservableObject {
             } else {
                 transport = wiredTransport(udid: udid, port: portNum)
             }
+        case .manual(let address):
+            transport = .tcp(.hostPort(host: NWEndpoint.Host(address.value), port: 9000))
         case .wifi(let result):
             transport = .tcp(result.endpoint)
         }
@@ -846,6 +867,7 @@ final class SenderController: ObservableObject {
     /// User-initiated disconnect: also opt the device out of auto-connect.
     func disconnect(_ session: DeviceSession) {
         switch session.target {
+        case .manual: break
         case .usb: usbDisabled.insert(session.id)
         case .wifi:
             wifiRemembered.remove(session.id)
@@ -939,7 +961,7 @@ final class SenderController: ObservableObject {
             let target = ConnectionTarget.usb(udid: nil)
             coveredSessionIDs.insert(target.sessionID)
             entries.append(DeviceEntry(id: target.sessionID, name: label(for: target),
-                                       usbTarget: target, wifiTarget: nil))
+                                       usbTarget: nil, wifiTarget: target))
         }
         for result in discovered {
             guard let name = serviceName(of: result), !mergedServices.contains(name)
@@ -1023,13 +1045,21 @@ final class PermissionMonitor: ObservableObject {
 }
 
 struct ContentView: View {
+    @AppStorage("senderLanguage") private var language = SenderLanguage.system
+
     @ObservedObject var controller: SenderController
     @StateObject private var permissions = PermissionMonitor()
-    // Optional so the view still compiles/previews without an updater (e.g.
-    // if Sparkle ever fails to start); the button just disables itself then.
-    let updater: SPUStandardUpdaterController?
+    @State private var addressText = UserDefaults.standard.string(forKey: "lastReceiverIPv4") ?? ""
+
+    private func connectByIP() {
+        guard let address = ReceiverAddress(addressText) else { return }
+        addressText = address.value
+        UserDefaults.standard.set(address.value, forKey: "lastReceiverIPv4")
+        controller.connect(to: .manual(address), userInitiated: true)
+    }
 
     var body: some View {
+        let panel = SenderPanel(language)
         VStack(spacing: 0) {
             // Header
             HStack(spacing: 12) {
@@ -1039,13 +1069,13 @@ struct ContentView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("OpenDisplay")
                         .font(.title3.bold())
-                    Text("Your iPads, iPhones and Macs as extra displays")
+                    Text(panel.text("Use a phone, tablet or computer as an extra display"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
                 if controller.running {
-                    Button("Disconnect All") { controller.disconnectAll() }
+                    Button(panel.text("Disconnect All")) { controller.disconnectAll() }
                         .controlSize(.large)
                 }
             }
@@ -1055,18 +1085,19 @@ struct ContentView: View {
 
             // Settings
             Form {
-                Section("Devices") {
+                Section(panel.text("Devices")) {
                     if controller.deviceEntries.isEmpty {
-                        Text("No devices found — plug one in via USB, or open the OpenDisplay app on a device on this WiFi network.")
+                        Text(panel.text("No devices found — plug one in via USB, or open the OpenDisplay app on a device on this WiFi network."))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
                     ForEach(controller.deviceEntries) { entry in
+                        let title = panel.deviceName(entry.name, manual: entry.id == "usb:first")
                         if let session = controller.session(for: entry) {
                             // Title from the entry, not the session: the
                             // session name was snapshotted at connect time,
                             // often before lockdown resolved the real name.
-                            SessionRow(title: entry.name, session: session,
+                            SessionRow(panel: panel, title: title, session: session,
                                        controller: controller)
                         } else {
                             HStack(alignment: .firstTextBaseline) {
@@ -1074,14 +1105,14 @@ struct ContentView: View {
                                     .fill(.secondary.opacity(0.5))
                                     .frame(width: 9, height: 9)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(entry.name)
-                                    Text(entry.transportLabel)
+                                    Text(title)
+                                    Text(panel.text(entry.transportLabel))
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                 }
                                 Spacer()
                                 if let target = entry.preferredTarget {
-                                    Button("Connect") {
+                                    Button(panel.text("Connect")) {
                                         controller.connect(to: target, userInitiated: true)
                                     }
                                     .controlSize(.small)
@@ -1089,51 +1120,65 @@ struct ContentView: View {
                             }
                         }
                     }
+                    HStack {
+                        TextField(panel.text("Receiver’s local IPv4 address"), text: $addressText)
+                            .textFieldStyle(.roundedBorder)
+                            .onSubmit { connectByIP() }
+                        Button(panel.text("Connect by IP")) { connectByIP() }
+                            .disabled(ReceiverAddress(addressText) == nil)
+                    }
+                    .help(panel.text("Check the IPv4 address in Settings & Help on Android. Only connect to a device you trust."))
                 }
 
-                Picker("Mode", selection: $controller.mode) {
-                    Text("Extend").tag(CaptureMode.extend)
-                    Text("Mirror").tag(CaptureMode.mirror)
+                Picker(panel.text("Mode"), selection: $controller.mode) {
+                    Text(panel.text("Extend")).tag(CaptureMode.extend)
+                    Text(panel.text("Mirror")).tag(CaptureMode.mirror)
                 }
                 .pickerStyle(.segmented)
                 .onChange(of: controller.mode) { controller.restartAll() }
 
                 VStack(alignment: .leading, spacing: 4) {
-                    Picker("Quality", selection: $controller.quality) {
+                    Picker(panel.text("Quality"), selection: $controller.quality) {
                         ForEach(StreamQuality.allCases, id: \.self) { q in
-                            Text(q.label).tag(q)
+                            Text(panel.text(q.label)).tag(q)
                         }
                     }
                     .onChange(of: controller.quality) { controller.restartAll() }
-                    Text(controller.quality.explanation)
+                    Text(panel.text(controller.quality.explanation))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
 
                 VStack(alignment: .leading, spacing: 4) {
-                    Picker("Show app in", selection: $controller.presentation) {
+                    Picker(panel.text("Show app in"), selection: $controller.presentation) {
                         ForEach(AppPresentation.allCases, id: \.self) { p in
-                            Text(p.label).tag(p)
+                            Text(panel.text(p.label)).tag(p)
                         }
                     }
                     if controller.presentation == .background {
-                        Text("No menu bar or Dock icon — streaming keeps running. Open the OpenDisplay app again (Spotlight/Finder) to show this window.")
+                        Text(panel.text("No menu bar or Dock icon — streaming keeps running. Open the OpenDisplay app again (Spotlight/Finder) to show this window."))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
                 }
 
-                LabeledContent("Display layout") {
-                    Button("Arrange Displays…") {
+                LabeledContent(panel.text("Display layout")) {
+                    Button(panel.text("Arrange Displays…")) {
                         if let url = URL(string: "x-apple.systempreferences:com.apple.Displays-Settings.extension") {
                             NSWorkspace.shared.open(url)
                         }
                     }
                     .controlSize(.small)
                 }
-                .help("Opens System Settings → Displays, where you can position the extended displays relative to your Mac screen (Arrange…). Each device shows up as its own display, named after the device.")
+                .help(panel.text("Opens System Settings → Displays, where you can position the extended displays relative to your Mac screen (Arrange…). Each device shows up as its own display, named after the device."))
 
-                Section("Permissions") {
+                Picker(panel.text("Language"), selection: $language) {
+                    Text(panel.text("System default")).tag(SenderLanguage.system)
+                    Text(verbatim: "简体中文").tag(SenderLanguage.chinese)
+                    Text(verbatim: "English").tag(SenderLanguage.english)
+                }
+
+                Section(panel.text("Permissions")) {
                     permissionRow(
                         "Screen Recording",
                         granted: permissions.screenRecording,
@@ -1174,22 +1219,20 @@ struct ContentView: View {
                 Circle()
                     .fill(controller.running ? .green : .secondary.opacity(0.5))
                     .frame(width: 9, height: 9)
-                Text(controller.running
-                     ? "\(controller.sessions.count) device\(controller.sessions.count == 1 ? "" : "s") connected"
-                     : "Idle")
+                Text(panel.summary(controller.sessions.count))
                     .font(.callout)
                     .lineLimit(1)
                 Spacer()
                 // Support affordance: bug reports are much easier to act on
                 // with the log attached, and users shouldn't have to be told a
                 // filesystem path to find it.
-                Button("Logs") { Log.revealInFinder() }
+                Button(panel.text("Logs")) { Log.revealInFinder() }
                     .controlSize(.small)
-                    .help("Reveal the OpenDisplay log files in Finder")
-                if let updater {
-                    CheckForUpdatesView(updater: updater)
-                }
-                Button("Quit") { NSApp.terminate(nil) }
+                    .help(panel.text("Reveal the OpenDisplay log files in Finder"))
+                #if canImport(Sparkle)
+                CheckForUpdatesView(updater: AppDelegate.updater, title: panel.text("Check for Updates…"))
+                #endif
+                Button(panel.text("Quit")) { NSApp.terminate(nil) }
                     .controlSize(.small)
             }
             .padding(.horizontal, 16)
@@ -1202,14 +1245,15 @@ struct ContentView: View {
     private func permissionRow(_ title: String, granted: Bool, uncertain: Bool = false,
                                help: String, anchor: String,
                                request: (() -> Void)? = nil) -> some View {
+        let panel = SenderPanel(language)
         HStack(alignment: .firstTextBaseline) {
             Image(systemName: uncertain ? "questionmark.circle.fill"
                             : granted ? "checkmark.circle.fill" : "xmark.circle.fill")
                 .foregroundStyle(uncertain ? .orange : granted ? .green : .red)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title)
+                Text(panel.text(title))
                 if uncertain || !granted {
-                    Text(help)
+                    Text(panel.text(help))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -1217,11 +1261,11 @@ struct ContentView: View {
             Spacer()
             if uncertain || !granted {
                 if let request {
-                    Button("Grant…") { request() }
+                    Button(panel.text("Grant…")) { request() }
                         .controlSize(.small)
-                        .help("Ask macOS for this permission. If the system dialog was already dismissed once, this registers the app under \(title) in System Settings — flip the toggle there.")
+                        .help(panel.format("Request access. If no prompt appears, enable OpenDisplay under %@ in System Settings.", panel.text(title)))
                 }
-                Button("Open Settings") {
+                Button(panel.text("Open Settings")) {
                     PermissionMonitor.openPrivacyPane(anchor)
                 }
                 .controlSize(.small)
@@ -1233,6 +1277,7 @@ struct ContentView: View {
 /// One connected device: live status, throughput, reconnect + disconnect.
 @MainActor
 struct SessionRow: View {
+    let panel: SenderPanel
     let title: String
     @ObservedObject var session: DeviceSession
     let controller: SenderController
@@ -1257,7 +1302,7 @@ struct SessionRow: View {
                 .frame(width: 9, height: 9)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                Text("\(session.transportLabel) · \(session.status)")
+                Text(verbatim: "\(panel.text(session.transportLabel)) · \(panel.status(session.status))")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
@@ -1266,9 +1311,9 @@ struct SessionRow: View {
             // A live session recovers on its own (liveness watchdog, redial,
             // transport failover), so only a failed start gets a button.
             if session.failed {
-                Button("Retry") { controller.retry(session) }
+                Button(panel.text("Retry")) { controller.retry(session) }
                     .controlSize(.small)
-                    .help("Start this connection over")
+                    .help(panel.text("Start this connection over"))
             }
             if session.powerActions.contains(.shutdown) {
                 Button {
@@ -1277,11 +1322,11 @@ struct SessionRow: View {
                     Image(systemName: "power")
                 }
                 .controlSize(.small)
-                .help("Shut down \(title)")
-                .confirmationDialog("Shut down \(title) now?", isPresented: $confirmingShutdown) {
-                    Button("Shut Down", role: .destructive) { session.sender.requestPower(.shutdown) }
+                .help(panel.format("Shut down %@", title))
+                .confirmationDialog(panel.format("Shut down %@ now?", title), isPresented: $confirmingShutdown) {
+                    Button(panel.text("Shut Down"), role: .destructive) { session.sender.requestPower(.shutdown) }
                 } message: {
-                    Text("Apps on it with unsaved changes can still stop the shutdown.")
+                    Text(panel.text("Apps on it with unsaved changes can still stop the shutdown."))
                 }
             }
             if !session.displaySizeOutcomes.isEmpty {
@@ -1291,12 +1336,13 @@ struct SessionRow: View {
                     Image(systemName: "arrow.up.left.and.arrow.down.right")
                 }
                 .controlSize(.small)
-                .help("Display size of \(title)")
+                .accessibilityLabel(panel.text("Display size"))
+                .help(panel.format("Display size of %@", title))
                 .popover(isPresented: $choosingDisplaySize, arrowEdge: .bottom) {
-                    DisplaySizePicker(session: session)
+                    DisplaySizePicker(panel: panel, session: session)
                 }
             }
-            Button("Disconnect") { controller.disconnect(session) }
+            Button(panel.text("Disconnect")) { controller.disconnect(session) }
                 .controlSize(.small)
         }
     }
@@ -1306,17 +1352,18 @@ struct SessionRow: View {
 /// exact desktop it gives underneath, and the stream when it is not 1:1.
 @MainActor
 struct DisplaySizePicker: View {
+    let panel: SenderPanel
     @ObservedObject var session: DeviceSession
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Display size").font(.headline)
-            Picker("Display size", selection: Binding(
+            Text(panel.text("Display size")).font(.headline)
+            Picker(panel.text("Display size"), selection: Binding(
                 get: { session.displaySize },
                 set: { session.setDisplaySize($0) })) {
                 ForEach(session.displaySizeOutcomes, id: \.choice) { outcome in
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(outcome.choice.title)
+                        Text(panel.text(outcome.choice.title))
                         Text(caption(for: outcome))
                             .font(.caption)
                             .foregroundStyle(.secondary)
@@ -1336,7 +1383,7 @@ struct DisplaySizePicker: View {
     private func caption(for outcome: DisplaySizeOutcome) -> String {
         let sameAsDefault = outcome.choice != .default
             && outcome.desktop == session.displaySizeOutcomes.first(where: { $0.choice == .default })?.desktop
-        return outcome.caption + (sameAsDefault ? " (same as Default)" : "")
+        return panel.size(outcome.desktop.pointsWide, outcome.desktop.pointsHigh, sameAsDefault: sameAsDefault)
     }
 }
 
