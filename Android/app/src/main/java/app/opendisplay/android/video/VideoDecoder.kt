@@ -17,6 +17,10 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingDeque
 import java.util.concurrent.TimeUnit
 
+/** An optional resource hint, never a cap on the frames we accept. */
+internal fun decoderOperatingRate(fps: Int, enabled: Boolean, sdk: Int): Int? =
+    fps.takeIf { enabled && sdk >= 23 && it in 1..240 }
+
 /**
  * Hardware decode of the Annex B stream (PROTOCOL.md 5) straight to a
  * Surface. All MediaCodec lifecycle runs on one input thread; a per-codec
@@ -36,7 +40,7 @@ class VideoDecoder(private val callbacks: Callbacks) {
     private sealed class Work {
         class Frame(val unit: AccessUnit, val receivedNanos: Long) : Work()
         class SetSurface(val surface: Surface?, val done: CountDownLatch?) : Work()
-        class SetStream(val codec: Codec, val width: Int, val height: Int) : Work()
+        class SetStream(val codec: Codec, val width: Int, val height: Int, val rate: Int?) : Work()
         object Reset : Work()
         class Fail(val failed: MediaCodec) : Work()
         object Quit : Work()
@@ -50,6 +54,7 @@ class VideoDecoder(private val callbacks: Callbacks) {
     private var codec = Codec.H264
     private var announcedWidth = 0
     private var announcedHeight = 0
+    private var requestedRate: Int? = null
     private var decoder: MediaCodec? = null
     private var output: OutputDrain? = null
     private var parameterSets: List<ByteArray> = emptyList()
@@ -66,6 +71,9 @@ class VideoDecoder(private val callbacks: Callbacks) {
     private val inFlight = ConcurrentHashMap<Long, Pair<Long, Double?>>()
 
     @Volatile var codecName: String? = null
+        private set
+
+    @Volatile var operatingFps: Int? = null
         private set
 
     @Volatile var droppedFrames = 0
@@ -95,7 +103,8 @@ class VideoDecoder(private val callbacks: Callbacks) {
     }
 
     /** From `streamConfig`: the codec to expect and the announced raster. */
-    fun setStream(codec: Codec, width: Int, height: Int) = queue.put(Work.SetStream(codec, width, height))
+    fun setStream(codec: Codec, width: Int, height: Int, fps: Int, lowLatency: Boolean) =
+        queue.put(Work.SetStream(codec, width, height, decoderOperatingRate(fps, lowLatency, Build.VERSION.SDK_INT)))
 
     /** New session: forget the old stream entirely (pending commands stay). */
     fun reset() {
@@ -135,6 +144,7 @@ class VideoDecoder(private val callbacks: Callbacks) {
                     codec = work.codec
                     announcedWidth = work.width
                     announcedHeight = work.height
+                    requestedRate = work.rate
                     prewarm()
                 }
                 Work.Reset -> {
@@ -142,9 +152,9 @@ class VideoDecoder(private val callbacks: Callbacks) {
                     codec = Codec.H264 // a sender without streamConfig is legacy H.264
                     announcedWidth = 0
                     announcedHeight = 0
+                    requestedRate = null
                     parameterSets = emptyList()
                     awaitingKeyframe = true
-                    inFlight.clear()
                     prewarm()
                 }
                 // A Fail from a decoder already replaced must not kill its successor.
@@ -168,6 +178,7 @@ class VideoDecoder(private val callbacks: Callbacks) {
      */
     private fun skipBacklog(work: Work.Frame): Boolean {
         val limit = if (decoderLive) MAX_BACKLOG else MAX_STARTUP_BACKLOG
+        if (queue.size <= limit) return false
         val pending = queue.filterIsInstance<Work.Frame>()
         if (pending.size <= limit) return false
         val lastKey = pending.indexOfLast { isKeyframe(it.unit) }
@@ -224,10 +235,11 @@ class VideoDecoder(private val callbacks: Callbacks) {
             awaitingKeyframe = false
         }
         if (slices.isEmpty()) return
-        queueInput(AnnexB.join(slices), keyframe, work)
+        queueInput(slices, keyframe, work)
     }
 
-    private fun queueInput(data: ByteArray, keyframe: Boolean, work: Work.Frame) {
+    private fun queueInput(slices: List<ByteArray>, keyframe: Boolean, work: Work.Frame) {
+        val size = AnnexB.joinedSize(slices)
         val codec = decoder ?: return
         try {
             val index = codec.dequeueInputBuffer(INPUT_TIMEOUT_US)
@@ -241,24 +253,24 @@ class VideoDecoder(private val callbacks: Callbacks) {
             }
             val buffer: ByteBuffer = inputBuffer(codec, index)
             buffer.clear()
-            if (data.size > buffer.capacity()) {
+            if (size > buffer.capacity()) {
                 // The next keyframe is just as big: rebuild with room for it,
                 // or this repeats forever.
-                Log.w(TAG, "frame of ${data.size} B exceeds input buffer ${buffer.capacity()} B; rebuilding")
+                Log.w(TAG, "frame of $size B exceeds input buffer ${buffer.capacity()} B; rebuilding")
                 codec.queueInputBuffer(index, 0, 0, 0, 0)
                 droppedFrames++
-                minInputSize = maxOf(minInputSize, data.size * 3 / 2)
+                minInputSize = maxOf(minInputSize, size * 3 / 2)
                 teardown()
                 awaitingKeyframe = true
                 requestKeyframe(force = true)
                 return
             }
-            buffer.put(data)
+            AnnexB.writeTo(buffer, slices)
             val pts = work.receivedNanos / 1000
             inFlight[pts] = work.receivedNanos to work.unit.captureMs
             if (inFlight.size > 256) inFlight.clear()
             val flags = if (keyframe) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
-            codec.queueInputBuffer(index, 0, data.size, pts, flags)
+            codec.queueInputBuffer(index, 0, size, pts, flags)
         } catch (e: IllegalStateException) {
             fail("queue input", e)
         }
@@ -285,6 +297,7 @@ class VideoDecoder(private val callbacks: Callbacks) {
         format.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, maxOf(width * height, minInputSize))
         if (Build.VERSION.SDK_INT >= 23) {
             format.setInteger(MediaFormat.KEY_PRIORITY, 0) // realtime
+            requestedRate?.let { format.setInteger(MediaFormat.KEY_OPERATING_RATE, it) }
         }
         // Vendor low-latency switches; unknown keys are ignored by the codec.
         format.setInteger("vendor.qti-ext-dec-low-latency.enable", 1)
@@ -310,13 +323,20 @@ class VideoDecoder(private val callbacks: Callbacks) {
         return try {
             created.configure(format, surface, null, 0)
             created.start()
-            decoder = created
             codecName = created.name
+            decoder = created
+            operatingFps = requestedRate
             output = OutputDrain(created).also { it.start() }
             Log.i(TAG, "decoder ${created.name} configured: ${codec.wire} ${width}x$height")
             true
         } catch (e: Exception) {
             created.release()
+            if (requestedRate != null) {
+                // Some legacy codecs reject the hint. Retry this IDR once with the old format.
+                Log.w(TAG, "Retrying decoder without operating rate", e)
+                requestedRate = null
+                return configure(surface)
+            }
             callbacks.onDecoderError(null, e.message ?: e.javaClass.simpleName)
             Log.w(TAG, "configure failed", e)
             false
@@ -376,6 +396,8 @@ class VideoDecoder(private val callbacks: Callbacks) {
         decoder = null
         decoderLive = false
         codecName = null
+        operatingFps = null
+        inFlight.clear()
     }
 
     private fun requestKeyframe(force: Boolean = false) {

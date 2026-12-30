@@ -53,6 +53,10 @@ Each side also declares **`minPeer`** — the oldest peer `pv` it still supports
 Both start at `1` (support everything). We only raise a `minPeer` as the second
 half of a deliberate two-phase breaking change (§6).
 
+The Android receiver can use the existing `streamConfig.framesPerSecond` to request
+decoder resources. Its optional `stats.operatingFps` is log data only.
+Older senders can ignore it. This leaves `pv` and `minPeer` unchanged.
+
 ## 3. Compatibility matrix
 
 Let `iosPV` / `macPV` be the two protocol versions, and `macMinPeer` /

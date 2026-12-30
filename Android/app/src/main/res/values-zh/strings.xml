@@ -31,6 +31,8 @@
     <string name="section_name">设备名称</string>
     <string name="name_footer">电脑会在 Wi-Fi 设备列表中显示这个名称。</string>
     <string name="section_analytics">性能</string>
+    <string name="low_latency_decode">Wi-Fi 低延迟解码</string>
+    <string name="low_latency_footer">让解码器按电脑的目标帧率准备资源，可能增加耗电。重新连接后生效。</string>
     <string name="performance_overlay">显示性能数据</string>
     <string name="analytics_footer">连接时在屏幕底部显示帧率、码率、解码耗时和延迟。</string>
     <string name="section_diagnostics">诊断</string>

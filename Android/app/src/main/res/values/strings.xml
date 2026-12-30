@@ -33,6 +33,8 @@
     <string name="section_name">Name</string>
     <string name="name_footer">Shown in the WiFi list of OpenDisplay on your computer.</string>
     <string name="section_analytics">Analytics</string>
+    <string name="low_latency_decode">Low-latency Wi-Fi decoding</string>
+    <string name="low_latency_footer">Ask the decoder to prepare for the target frame rate. May use more power. Reconnect to apply.</string>
     <string name="performance_overlay">Performance overlay</string>
     <string name="analytics_footer">The overlay shows FPS, bitrate, decode time and latency at the bottom of the screen while streaming.</string>
     <string name="section_diagnostics">Diagnostics</string>

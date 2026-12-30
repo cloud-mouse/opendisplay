@@ -14,6 +14,8 @@ immersive insets) are used when present.
 
 打开 **OpenDisplay Dev**。中文系统会显示中文。Android 13 及以上也可以从系统的应用语言设置中选择简体中文。手动连接时，在 **设置与帮助** 的 **连接状态** 下查看 Wi-Fi 的 IPv4 地址。接收画面时请保持应用在前台。
 
+Android 6 及以上可以在 **设置与帮助 → 性能** 里开关 **Wi-Fi 低延迟解码**，重新连接后生效。开发版默认开启，正式版默认关闭。手机会按电脑发来的目标帧率向硬件解码器申请资源。如果解码器不接受这个参数，应用会自动用原配置重试。这个选项可能增加耗电，实际帧率取决于设备和网络。
+
 ## What works
 
 - Discovery over Wi-Fi: advertises `_opensidecar._tcp` with the TXT `id`/`pv`

@@ -407,6 +407,11 @@ with fields like `transport`, `fps`, `mbps`, `e2e50`, `e2e95`, `enc50`,
 `rtt`, `stalls`, `dec50`, `ph50`, `ph95`, `offsetKnown`. No field is
 normative; senders MUST accept any object.
 
+Android may include `operatingFps` when the decoder starts with a Wi-Fi
+operating-rate hint. It records the requested frame rate, in frames per
+second. Use `fps` for the measured rate. Older receivers and decoders
+running without the hint omit the field.
+
 **`sleeping`** and **`closing`** let the
 sender distinguish "device locked, it will come back" (keep listening for a
 wake, tear the display down in the meantime) from "user quit the app" (end

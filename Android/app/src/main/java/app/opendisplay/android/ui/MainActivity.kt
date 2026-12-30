@@ -742,7 +742,7 @@ class MainActivity : AppCompatActivity(), ReceiverServer.Listener, VideoDecoder.
             return
         }
         streamInfo = "${codec.wire.uppercase()} ${width}x$height @$fps"
-        decoder.setStream(codec, width, height)
+        decoder.setStream(codec, width, height, fps, transport == "WiFi" && prefs.lowLatencyDecode)
         main.post {
             streamFps = fps
             updatePanelRateVote()
@@ -786,7 +786,9 @@ class MainActivity : AppCompatActivity(), ReceiverServer.Listener, VideoDecoder.
 
     override fun statsSnapshot(): JSONObject =
         stats.toJson(transport, server.clock.lastRttMs, server.clock.offsetMs != null,
-            decoder.codecName, decoder.droppedFrames)
+            decoder.codecName, decoder.droppedFrames).apply {
+            decoder.operatingFps?.let { put("operatingFps", it) }
+        }
 
     // endregion
 

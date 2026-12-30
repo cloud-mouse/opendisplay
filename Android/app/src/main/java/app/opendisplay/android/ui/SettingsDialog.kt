@@ -2,6 +2,7 @@ package app.opendisplay.android.ui
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -125,6 +126,15 @@ class SettingsDialog : DialogFragment() {
             }
 
             screen.category(R.string.section_analytics) {
+                if (Build.VERSION.SDK_INT >= 23) {
+                    addPreference(SwitchPreferenceCompat(ctx).apply {
+                        key = AppPrefs.KEY_LOW_LATENCY
+                        title = getString(R.string.low_latency_decode)
+                        summary = getString(R.string.low_latency_footer)
+                        setDefaultValue(AppPrefs(ctx).lowLatencyDefault)
+                        isIconSpaceReserved = false
+                    })
+                }
                 addPreference(SwitchPreferenceCompat(ctx).apply {
                     key = AppPrefs.KEY_SHOW_ANALYTICS
                     title = getString(R.string.performance_overlay)

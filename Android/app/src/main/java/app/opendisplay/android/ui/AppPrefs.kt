@@ -6,6 +6,10 @@ import android.content.Context
 class AppPrefs(context: Context) {
     private val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
+    val lowLatencyDefault = context.packageName.endsWith(".debug")
+    val lowLatencyDecode: Boolean
+        get() = prefs.getBoolean(KEY_LOW_LATENCY, lowLatencyDefault)
+
     var showAnalytics: Boolean
         get() = prefs.getBoolean(KEY_SHOW_ANALYTICS, false)
         set(v) = prefs.edit().putBoolean(KEY_SHOW_ANALYTICS, v).apply()
@@ -20,6 +24,7 @@ class AppPrefs(context: Context) {
 
     companion object {
         const val FILE = "settings"
+        const val KEY_LOW_LATENCY = "lowLatencyDecode"
         const val KEY_SHOW_ANALYTICS = "showAnalytics"
     }
 }

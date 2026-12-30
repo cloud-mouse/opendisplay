@@ -1,6 +1,7 @@
 package app.opendisplay.android.protocol
 
 import org.json.JSONObject
+import java.nio.ByteBuffer
 
 enum class Codec(val wire: String, val mime: String) {
     H264("h264", "video/avc"),
@@ -97,18 +98,18 @@ object AnnexB {
         Codec.HEVC -> type == 35 || type == 39 || type == 40
     }
 
-    /** Joins NALUs back into an Annex B buffer with 4-byte start codes. */
-    fun join(nalus: List<ByteArray>): ByteArray {
-        var size = 0
-        for (n in nalus) size += 4 + n.size
-        val out = ByteArray(size)
-        var p = 0
-        for (n in nalus) {
-            out[p + 3] = 1
-            p += 4
-            System.arraycopy(n, 0, out, p, n.size)
-            p += n.size
+    private val startCode = byteArrayOf(0, 0, 0, 1)
+
+    fun joinedSize(nalus: List<ByteArray>): Int = nalus.sumOf { startCode.size + it.size }
+
+    /** Write directly into the codec buffer, independent of its byte order. */
+    fun writeTo(buffer: ByteBuffer, nalus: List<ByteArray>) {
+        for (nalu in nalus) {
+            buffer.put(startCode)
+            buffer.put(nalu)
         }
-        return out
     }
+
+    fun join(nalus: List<ByteArray>): ByteArray =
+        ByteBuffer.allocate(joinedSize(nalus)).also { writeTo(it, nalus) }.array()
 }
