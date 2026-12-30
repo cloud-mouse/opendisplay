@@ -49,6 +49,12 @@ targets:
       - Shared
     dependencies:
       - package: Sparkle
+    postBuildScripts:
+      - name: Localize the debug sender name
+        script: |
+          if [ "$CONFIGURATION" = "Debug" ]; then
+            bash "$SRCROOT/script/name_debug_sender.sh" "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"
+          fi
     info:
       path: Mac/Info.plist
       properties:

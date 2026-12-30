@@ -12,7 +12,7 @@ immersive insets) are used when present.
 
 安装 JDK 17、Android SDK 36 和 Build Tools 35.0.0。配置好 `ANDROID_HOME` 后，在本目录执行 `./gradlew :app:assembleDebug :app:testDebugUnitTest`。连接已授权调试的手机，运行 `adb -d install -r app/build/outputs/apk/debug/app-debug.apk`。
 
-打开 **OpenDisplay Dev**。中文系统会显示中文。Android 13 及以上也可以从系统的应用语言设置中选择简体中文。手动连接时，在 **设置与帮助** 的 **连接状态** 下查看 Wi-Fi 的 IPv4 地址。接收画面时请保持应用在前台。
+打开 **随身副屏**。中文系统会显示中文。Android 13 及以上也可以从系统的应用语言设置中选择简体中文。手动连接时，在 **设置与帮助** 的 **连接状态** 下查看 Wi-Fi 的 IPv4 地址。接收画面时请保持应用在前台。
 
 Android 6 及以上可以在 **设置与帮助 → 性能** 里开关 **Wi-Fi 低延迟解码**，重新连接后生效。开发版默认开启，正式版默认关闭。手机会按电脑发来的目标帧率向硬件解码器申请资源。如果解码器不接受这个参数，应用会自动用原配置重试。这个选项可能增加耗电，实际帧率取决于设备和网络。
 

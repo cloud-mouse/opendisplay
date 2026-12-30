@@ -1,19 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="title">OpenDisplay</string>
     <string name="kind_phone">手机</string>
     <string name="kind_tablet">平板</string>
     <string name="status_ready">等待电脑连接</string>
     <string name="status_waiting_picture">已连接，正在接收画面…</string>
-    <string name="update_sender">Mac 上的 OpenDisplay 版本过低，请更新后重新连接。</string>
-    <string name="hint_open_mac">在电脑上打开 OpenDisplay</string>
+    <string name="update_sender">Mac 上的「%1$s」版本过低，请更新后重新连接。</string>
+    <string name="hint_open_mac">在电脑上打开「%1$s」</string>
     <string name="hint_pick_wifi">在电脑的 Wi-Fi 设备列表中选择这台%1$s</string>
     <string name="hint_keep_open">请保持此应用在前台，连接后会自动显示画面。</string>
     <string name="settings_and_help">设置与帮助</string>
     <string name="shake_tip">摇一摇%1$s，随时打开设置</string>
     <string name="onboarding_title">在 Mac 上连接副屏</string>
     <string name="onboarding_body">将这台%1$s用作 Mac 的副屏。通过 Wi-Fi 连接时，请按以下步骤操作。</string>
-    <string name="onboarding_step1">在 Mac 上安装并打开 OpenDisplay</string>
+    <string name="onboarding_step1">在 Mac 上安装并打开「%1$s」</string>
     <string name="onboarding_step2">让两台设备连接同一个 Wi-Fi</string>
     <string name="onboarding_footer">摇一摇%1$s可打开设置，里面也有 Mac 版下载链接。</string>
     <string name="get_mac_app">下载 Mac 版</string>
@@ -37,11 +36,11 @@
     <string name="analytics_footer">连接时在屏幕底部显示帧率、码率、解码耗时和延迟。</string>
     <string name="section_diagnostics">诊断</string>
     <string name="connection_log">连接日志</string>
-    <string name="log_subject">OpenDisplay 连接日志</string>
+    <string name="log_subject">%1$s 连接日志</string>
     <string name="log_empty">暂无日志。</string>
     <string name="diagnostics_footer">日志记录这台%1$s的连接、重启和解码异常，不含屏幕内容。日志保存在%1$s上，只有你主动分享时才会发送。遇到连接问题时，可以附在 GitHub 反馈中。</string>
     <string name="section_how">连接与操作</string>
-    <string name="how_wifi">让两台设备连接同一个 Wi-Fi，然后在电脑的 OpenDisplay 里选择这台%1$s。</string>
+    <string name="how_wifi">让两台设备连接同一个 Wi-Fi，然后在电脑的「%2$s」里选择这台%1$s。</string>
     <string name="how_rotate">转动%1$s即可切换横屏和竖屏。</string>
     <string name="how_touch">轻点一下相当于单击，单指拖动可移动对象，双指滑动可滚动页面。</string>
     <string name="how_pen">手写笔支持压感和倾斜。笔尖接触屏幕时会忽略手指触碰。</string>

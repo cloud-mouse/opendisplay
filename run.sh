@@ -31,4 +31,4 @@ if (( $# )); then
 else
   open "$APP"
 fi
-echo "OpenDisplay Dev running — logs at ~/Library/Logs/OpenDisplay Dev/opendisplay.log."
+echo "随身副屏 running — logs at ~/Library/Logs/OpenDisplay Dev/opendisplay.log."

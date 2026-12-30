@@ -215,8 +215,11 @@ class MainActivity : AppCompatActivity(), ReceiverServer.Listener, VideoDecoder.
     /** The iOS OnboardingView's content as a stock Material dialog. */
     private fun showOnboarding() {
         val kind = uiKind()
-        val steps = listOf(R.string.onboarding_step1, R.string.onboarding_step2, R.string.hint_keep_open)
-            .mapIndexed { i, s -> "${i + 1}. ${getString(s)}" }.joinToString("\n")
+        val steps = listOf(
+            getString(R.string.onboarding_step1, getString(R.string.app_name)),
+            getString(R.string.onboarding_step2),
+            getString(R.string.hint_keep_open),
+        ).mapIndexed { i, step -> "${i + 1}. $step" }.joinToString("\n")
         onboarding = MaterialAlertDialogBuilder(this)
             .setTitle(R.string.onboarding_title)
             .setMessage(getString(R.string.onboarding_body, kind) + "\n\n" + steps + "\n\n" +
@@ -767,7 +770,7 @@ class MainActivity : AppCompatActivity(), ReceiverServer.Listener, VideoDecoder.
     override fun onSenderVersion(pv: Int) {
         if (pv < WireProtocol.MIN_SUPPORTED_PEER) {
             main.post {
-                blockingMessage = getString(R.string.update_sender)
+                blockingMessage = getString(R.string.update_sender, getString(R.string.app_name))
                 refreshIdle()
             }
         }

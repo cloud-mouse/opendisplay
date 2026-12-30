@@ -43,7 +43,7 @@ class IdleView(context: Context, kind: String, onSettings: () -> Unit) : ScrollV
         column.addView(View(context), LinearLayout.LayoutParams(1, 0, 1f))
         column.addView(ImageView(context).apply { setImageResource(R.drawable.app_logo) },
             LinearLayout.LayoutParams(dp(132), dp(132)).apply { bottomMargin = dp(24) })
-        column.addView(text(R.string.title, com.google.android.material.R.attr.textAppearanceHeadlineMedium,
+        column.addView(text(R.string.app_name, com.google.android.material.R.attr.textAppearanceHeadlineMedium,
             com.google.android.material.R.attr.colorOnSurface), LinearLayout.LayoutParams(WRAP, WRAP))
 
         val statusRow = LinearLayout(context).apply {
@@ -64,7 +64,7 @@ class IdleView(context: Context, kind: String, onSettings: () -> Unit) : ScrollV
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(20), dp(20), dp(6))
         }
-        hints.addView(hint(R.drawable.ic_laptop, context.getString(R.string.hint_open_mac)))
+        hints.addView(hint(R.drawable.ic_laptop, context.getString(R.string.hint_open_mac, context.getString(R.string.app_name))))
         hints.addView(hint(R.drawable.ic_wifi, context.getString(R.string.hint_pick_wifi, kind)))
         hints.addView(hint(R.drawable.ic_play, context.getString(R.string.hint_keep_open)))
         val card = MaterialCardView(ContextThemeWrapper(context,

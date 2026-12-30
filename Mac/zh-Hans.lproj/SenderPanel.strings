@@ -3,7 +3,7 @@
 "Language" = "界面语言";
 "System default" = "跟随系统";
 "Devices" = "设备";
-"No devices found — plug one in via USB, or open the OpenDisplay app on a device on this WiFi network." = "未找到设备。请用 USB 线连接，或在同一 Wi-Fi 下的设备上打开 OpenDisplay。";
+"No devices found — plug one in via USB, or open the OpenDisplay app on a device on this WiFi network." = "未找到设备。请用 USB 线连接，或在同一 Wi-Fi 下的设备上打开「OpenDisplay」。";
 "Android device" = "安卓设备";
 "Android phone" = "安卓手机";
 "Android tablet" = "安卓平板";
@@ -30,7 +30,7 @@
 "Menu bar" = "菜单栏";
 "Dock" = "程序坞";
 "Background only" = "仅在后台运行";
-"No menu bar or Dock icon — streaming keeps running. Open the OpenDisplay app again (Spotlight/Finder) to show this window." = "隐藏图标后，副屏会继续工作。从聚焦或访达再次打开 OpenDisplay 即可显示此窗口。";
+"No menu bar or Dock icon — streaming keeps running. Open the OpenDisplay app again (Spotlight/Finder) to show this window." = "隐藏图标后，副屏会继续工作。从聚焦或访达再次打开「OpenDisplay」即可显示此窗口。";
 "Display layout" = "屏幕布局";
 "Arrange Displays…" = "排列显示器…";
 "Opens System Settings → Displays, where you can position the extended displays relative to your Mac screen (Arrange…). Each device shows up as its own display, named after the device." = "打开系统设置中的“显示器”，点“排列”调整各块屏幕的相对位置。副屏以设备名称标识。";
@@ -54,11 +54,11 @@
 "Accessibility" = "辅助功能";
 "Required for touch input from the device, and to share this Mac's mouse and keyboard with a receiving Mac." = "用副屏触控 Mac，或与另一台 Mac 共享键鼠时需要此权限。";
 "Local Network" = "本地网络";
-"Off for OpenDisplay on this Mac, so WiFi mode finds no devices. Allow OpenDisplay under Privacy & Security → Local Network." = "本地网络权限已关闭，无法发现无线设备。请在“隐私与安全”里的“本地网络”中允许 OpenDisplay 访问。";
-"Required for WiFi mode. If no device appears in the Devices list, allow OpenDisplay under Privacy & Security → Local Network on this Mac AND on the device — and keep the OpenDisplay app open there." = "仅无线连接需要。找不到设备时，请检查两端的本地网络权限，并在接收端保持 OpenDisplay 打开。";
+"Off for OpenDisplay on this Mac, so WiFi mode finds no devices. Allow OpenDisplay under Privacy & Security → Local Network." = "本地网络权限已关闭，无法发现无线设备。请在“隐私与安全”里的“本地网络”中允许「OpenDisplay」访问。";
+"Required for WiFi mode. If no device appears in the Devices list, allow OpenDisplay under Privacy & Security → Local Network on this Mac AND on the device — and keep the OpenDisplay app open there." = "仅无线连接需要。找不到设备时，请检查两端的本地网络权限，并在接收端保持「OpenDisplay」打开。";
 "Grant…" = "授权…";
 "Open Settings" = "打开设置";
-"Request access. If no prompt appears, enable OpenDisplay under %@ in System Settings." = "申请权限。如果没有弹窗，请在系统设置的“%@”中开启 OpenDisplay。";
+"Request access. If no prompt appears, enable OpenDisplay under %@ in System Settings." = "申请权限。如果没有弹窗，请在系统设置的“%@”中开启「OpenDisplay」。";
 
 /* Sessions and diagnostics */
 "Idle" = "未连接";
@@ -78,12 +78,12 @@
 "%@ is asleep — reconnects when it wakes…" = "%@ 已休眠，唤醒后会自动重连";
 "%@ is silent — keeping the display (app in background or brief stall)" = "%@ 暂时无响应，已保留副屏";
 "Connection lost — retrying for %@s…" = "连接中断，将在 %@ 秒内尝试重连…";
-"Device found — open the OpenDisplay app on it…" = "已发现设备，请在设备上打开 OpenDisplay";
+"Device found — open the OpenDisplay app on it…" = "已发现设备，请在设备上打开「OpenDisplay」";
 "Waiting for receiver at %@…" = "正在等待 %@ 上的接收端…";
 "Waiting for a USB device — plug in the iPhone or iPad…" = "请用 USB 线连接 iPhone 或 iPad";
 "Waiting for the Android device — plug it in…" = "请用 USB 线连接安卓设备";
 "Unlock the Android device to connect over USB…" = "请解锁安卓设备以建立 USB 连接";
-"Install OpenDisplay on the Android device and allow it to use the USB accessory" = "请在安卓设备上安装 OpenDisplay，并允许它使用 USB 配件";
+"Install OpenDisplay on the Android device and allow it to use the USB accessory" = "请在安卓设备上安装「OpenDisplay」，并允许它使用 USB 配件";
 "USB connection failed: %@" = "USB 连接失败，%@";
 "Failed: %@" = "连接失败，%@";
 "Capture stopped: %@" = "屏幕采集已停止，%@";
@@ -91,7 +91,7 @@
 "Android device not attached" = "未连接安卓设备";
 "device does not support USB accessory mode" = "设备不支持 USB 配件模式";
 "device did not switch to accessory mode" = "设备未切换到 USB 配件模式";
-"OpenDisplay did not open on the device" = "设备上的 OpenDisplay 未启动";
+"OpenDisplay did not open on the device" = "设备上的「OpenDisplay」未启动";
 "accessory exposes no bulk endpoints" = "USB 配件缺少数据传输端口";
 "another app (usually adb) is using the device; `adb kill-server` frees it" = "其他应用正在占用设备，请先检查 ADB 等程序";
 "no USB device attached" = "未连接 USB 设备";
@@ -107,7 +107,7 @@
 "The receiver does not support the selected video codec." = "接收端不支持所选的视频编码";
 "The receiver did not advertise a usable video configuration." = "接收端未提供可用的视频配置";
 "Logs" = "日志";
-"Reveal the OpenDisplay log files in Finder" = "在访达中显示 OpenDisplay 日志";
+"Reveal the OpenDisplay log files in Finder" = "在访达中显示「OpenDisplay」日志";
 "Check for Updates…" = "检查更新…";
 "Quit" = "退出";
 "WiFi" = "Wi-Fi";

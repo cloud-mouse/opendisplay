@@ -66,7 +66,7 @@ In the fork, **Low latency over Wi-Fi** is off by default. Changing it restarts
 Wi-Fi sessions. It prioritizes interactive video and retries waiting frames
 when the encoder or socket is ready. The selected resolution, target bitrate
 and frame rate stay the same. For touch in Extend mode, grant Accessibility
-to **OpenDisplay Dev** on the Mac. Its permission is separate from the
+to **随身副屏** (formerly OpenDisplay Dev) on the Mac. Its permission is separate from the
 release app.
 
 ## The Devices list

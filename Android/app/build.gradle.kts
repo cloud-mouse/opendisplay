@@ -45,7 +45,7 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
-            resValue("string", "app_name", "OpenDisplay Dev")
+            resValue("string", "app_name", "随身副屏")
         }
         release {
             isMinifyEnabled = false

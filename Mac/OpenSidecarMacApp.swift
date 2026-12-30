@@ -87,7 +87,7 @@ enum MainWindow {
                 contentRect: NSRect(x: 0, y: 0, width: 440, height: 540),
                 styleMask: [.titled, .closable, .miniaturizable],
                 backing: .buffered, defer: false)
-            w.title = "OpenDisplay"
+            w.title = SenderPanel.displayName()
             w.contentView = NSHostingView(
                 rootView: ContentView(controller: SenderController.shared))
             w.isReleasedWhenClosed = false
@@ -1082,7 +1082,7 @@ struct ContentView: View {
                     .resizable()
                     .frame(width: 44, height: 44)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("OpenDisplay")
+                    Text(verbatim: panel.appName)
                         .font(.title3.bold())
                     Text(panel.text("Use a phone, tablet or computer as an extra display"))
                         .font(.caption)

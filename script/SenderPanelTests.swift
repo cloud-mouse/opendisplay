@@ -20,10 +20,15 @@ struct SenderPanelTests {
             precondition(got == expected, "line \(line): got \(got), expected \(expected)")
             checked += 1
         }
+        expect(bundle.bundleIdentifier ?? "", "com.peetzweg.opensidecar.mac.debug")
+        expect(zh.appName, "随身副屏")
+        expect(en.appName, zh.appName)
+        expect(en.text("OpenDisplay on my desk"), "OpenDisplay on my desk")
+        expect(zh.text("Reveal the OpenDisplay log files in Finder"), "在访达中显示「随身副屏」日志")
         for (key, value) in catalog {
             precondition(!value.isEmpty)
-            expect(zh.text(key), value)
-            expect(en.text(key), key)
+            expect(zh.text(key), value.replacingOccurrences(of: "OpenDisplay", with: zh.appName))
+            expect(en.text(key), key.replacingOccurrences(of: "OpenDisplay", with: en.appName))
             expect(key.filter { $0 == "%" }, value.filter { $0 == "%" })
         }
         expect(system.text("Extend"), bundle.preferredLocalizations.first == "zh-Hans" ? "扩展" : "Extend")

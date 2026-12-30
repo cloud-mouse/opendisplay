@@ -23,7 +23,7 @@ if pgrep -x "$name" >/dev/null; then
   if [[ "$mode" == run ]]; then
     pkill -x "$name"
   else
-    echo "Quit OpenDisplay Dev before rebuilding. OpenDisplay can stay running." >&2
+    echo "Quit 随身副屏 before rebuilding. OpenDisplay can stay running." >&2
     exit 1
   fi
 fi
@@ -42,6 +42,7 @@ swiftc -parse-as-library -D LOCAL_SENDER -swift-version 5 -whole-module-optimiza
   -target "$arch-apple-macosx14.0" -import-objc-header Mac/OpenSidecarMac-Bridging-Header.h \
   "${sources[@]}" -o "$bundle/MacOS/$name"
 cp -R Mac/*.lproj "$resources/"
+bash script/name_debug_sender.sh "$resources"
 for size in 16 32 128 256 512; do
   cp "Mac/Assets.xcassets/AppIcon-Dev.appiconset/icon_$size.png" "$stage/AppIcon.iconset/icon_${size}x$size.png"
   cp "Mac/Assets.xcassets/AppIcon-Dev.appiconset/icon_$((size*2)).png" "$stage/AppIcon.iconset/icon_${size}x$size@2x.png"

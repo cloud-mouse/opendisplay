@@ -7,17 +7,28 @@ enum SenderLanguage: String {
 /// Resolve the language inside the sender UI. Transport messages, status
 /// comparisons, logs and device identifiers continue to use their original values.
 struct SenderPanel {
+    let appName: String
+    private let chinese: Bundle?
     private let translation: Bundle?
+
+    static func displayName(in bundle: Bundle = .main) -> String {
+        bundle.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "OpenDisplay"
+    }
 
     init(_ language: SenderLanguage, bundle: Bundle = .main) {
         let locale = language == .system ? bundle.preferredLocalizations.first : language.rawValue
-        translation = locale == SenderLanguage.chinese.rawValue
-            ? bundle.url(forResource: "zh-Hans", withExtension: "lproj").flatMap(Bundle.init(url:))
-            : nil
+        appName = Self.displayName(in: bundle)
+        chinese = bundle.url(forResource: "zh-Hans", withExtension: "lproj").flatMap(Bundle.init(url:))
+        translation = locale == SenderLanguage.chinese.rawValue ? chinese : nil
     }
 
     func text(_ english: String) -> String {
-        translation?.localizedString(forKey: english, value: english, table: "SenderPanel") ?? english
+        let result = translation?.localizedString(forKey: english, value: english, table: "SenderPanel") ?? english
+        // Only change known UI copy. Device names and raw errors can also contain the upstream name.
+        guard result.contains("OpenDisplay"), let chinese,
+              chinese.localizedString(forKey: english, value: english, table: "SenderPanel") != english
+        else { return result }
+        return result.replacingOccurrences(of: "OpenDisplay", with: appName)
     }
 
     func format(_ key: String, _ values: String...) -> String {

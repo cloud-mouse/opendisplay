@@ -26,7 +26,8 @@ enum Log {
     private static let directory: URL = {
         let library = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library")
-        let product = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? ""
+        // A localized display name must not move the log or mix Dev and release sessions.
+        let product = Bundle.main.infoDictionary?["CFBundleName"] as? String ?? ""
         let folder = product.hasPrefix("OpenDisplay") ? product : "OpenDisplay"
         return library.appendingPathComponent("Logs/\(folder)", isDirectory: true)
     }()

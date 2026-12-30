@@ -45,7 +45,7 @@ class SettingsDialog : DialogFragment() {
         val context = requireContext()
         val root = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         root.addView(MaterialToolbar(context).apply {
-            title = getString(R.string.title)
+            title = getString(R.string.app_name)
             setNavigationIcon(R.drawable.ic_close)
             setNavigationContentDescription(R.string.done)
             setNavigationOnClickListener { dismiss() }
@@ -163,7 +163,7 @@ class SettingsDialog : DialogFragment() {
 
             screen.category(R.string.section_how) {
                 listOf(
-                    getString(R.string.how_wifi, kind),
+                    getString(R.string.how_wifi, kind, getString(R.string.app_name)),
                     getString(R.string.how_rotate, kind),
                     getString(R.string.how_touch),
                     getString(R.string.how_pen),
