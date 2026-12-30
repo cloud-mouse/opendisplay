@@ -62,6 +62,13 @@ uses TCP port 9000 and accepts private IPv4 addresses. The field remembers the
 last address. Check that it still belongs to your device before connecting.
 The app does not automatically dial a saved manual address at launch.
 
+In the fork, **Low latency over Wi-Fi** is off by default. Changing it restarts
+Wi-Fi sessions. It prioritizes interactive video and retries waiting frames
+when the encoder or socket is ready. The selected resolution, target bitrate
+and frame rate stay the same. For touch in Extend mode, grant Accessibility
+to **OpenDisplay Dev** on the Mac. Its permission is separate from the
+release app.
+
 ## The Devices list
 
 ![A connected device row in the Devices list: a green dot, the name Spare Mac, the line "Cable · Extending to Mac (3024×1900)", a button with two diagonal arrows and a Disconnect button](/docs/mac/sender-device-row@2x.webp)

@@ -46,7 +46,12 @@ struct SenderPanel {
 
     // Only split the sender's known templates. Opaque input, including
     // percent signs in a device name, never becomes a format string.
-    func status(_ raw: String) -> String {
+    func status(_ raw: String, accessibility: Bool = true) -> String {
+        // The permission monitor updates independently of the stream. Never
+        // overwrite the live resolution or a reconnect/error status.
+        if !accessibility, raw.hasPrefix("Extending to ") {
+            return text("Extending — grant Accessibility for touch input")
+        }
         guard translation != nil else { return raw }
         for prefix in ["Failed: ", "USB connection failed: ", "Capture stopped: ",
                        "Stream reconfiguration failed: "] where raw.hasPrefix(prefix) {

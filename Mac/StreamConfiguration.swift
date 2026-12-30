@@ -315,6 +315,16 @@ struct FrameRateLimiter {
         self.framesPerSecond = max(1, framesPerSecond)
     }
 
+    /// Host-clock time until the next admissible frame. A replay should
+    /// wait for the remainder of a slot, not a new full interval. Never
+    /// spin on a busy encoder or let a discontinuous PTS stall the stream.
+    func replayDelay(at time: Double, waitingForCapacity: Bool) -> TimeInterval {
+        let interval = 1.0 / Double(framesPerSecond)
+        guard !waitingForCapacity, time.isFinite, let next = nextDeadline,
+              next.isFinite else { return interval }
+        return min(interval, max(0.001, next - time))
+    }
+
     mutating func shouldSubmit(at time: Double) -> Bool {
         guard time.isFinite else { return true }
         let interval = 1.0 / Double(framesPerSecond)

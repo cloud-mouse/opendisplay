@@ -34,6 +34,10 @@ Mac 发送端和安卓接收端都叫 **OpenDisplay Dev**，可与官方版共�
 2. 按[安卓构建说明](Android/README.md)安装调试版。两端默认跟随系统语言，也可在 Mac 的 **Language** 里选择 **简体中文**。
 3. 两台设备连接同一 Wi-Fi。打开手机上的 OpenDisplay Dev，在 Mac 的设备列表选择手机，模式选 **扩展**。如果没搜到，在手机的 **设置与帮助** 里查看本机 IPv4 地址，填到 Mac 上，点击 **通过 IP 连接**。下次使用前请核对地址，避免投到其他设备。
 
+**高清画面有延迟时**，保留“高清”画质，打开 Mac 的 **Wi-Fi 低延迟**。切换时无线副屏会短暂重连。这个开关调整视频发送和补帧时机，分辨率、目标码率和帧率上限保持不变。实际效果取决于网络和接收端。
+
+**手机能显示但点不动时**，在 Mac 的 OpenDisplay Dev 面板找到“辅助功能”，点击“授权”。在系统设置里打开 OpenDisplay Dev 对应的开关。回到手机，单指轻点可单击，按住可拖动，双指滑动可滚动。
+
 ## Why OpenDisplay exists
 
 Turning an iPhone or iPad into an external display for a Mac is a solved

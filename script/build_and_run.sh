@@ -14,7 +14,8 @@ app="$base/$name.app"
 id='com.peetzweg.opensidecar.mac.debug'
 mkdir -p "$base" build/local
 if [[ "$mode" == --test ]]; then
-  swiftc -parse-as-library Mac/SenderPanel.swift script/SenderPanelTests.swift -o build/local/panel-tests
+  swiftc -parse-as-library Mac/SenderPanel.swift Mac/StreamConfiguration.swift Shared/Protocol.swift \
+    script/SenderPanelTests.swift -o build/local/panel-tests
   build/local/panel-tests "$app"
   exit
 fi

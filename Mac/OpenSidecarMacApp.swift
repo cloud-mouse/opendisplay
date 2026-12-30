@@ -104,6 +104,11 @@ enum ConnectionTarget: Hashable {
     case wifi(NWBrowser.Result)       // discovered via Bonjour
     case manual(ReceiverAddress)     // explicitly selected local Wi-Fi address
 
+    var isNetworkTarget: Bool {
+        if case .usb(let udid) = self { return udid == nil }
+        return true
+    }
+
     /// Stable identity for sessions and persistence — survives Bonjour
     /// re-discovery (fresh NWBrowser.Result) and USB replugs (new DeviceID).
     var sessionID: String {
@@ -235,6 +240,10 @@ final class SenderController: ObservableObject {
     @Published var mode = CaptureMode(rawValue: UserDefaults.standard.string(forKey: "mode") ?? "") ?? .extend
     @Published var quality = StreamQuality(rawValue: UserDefaults.standard.string(forKey: "quality") ?? "") ?? .best {
         didSet { UserDefaults.standard.set(quality.rawValue, forKey: "quality") }
+    }
+
+    @Published var interactiveWiFi = UserDefaults.standard.bool(forKey: "interactiveWiFi") {
+        didSet { UserDefaults.standard.set(interactiveWiFi, forKey: "interactiveWiFi") }
     }
 
     var running: Bool { !sessions.isEmpty }
@@ -761,7 +770,8 @@ final class SenderController: ObservableObject {
         let sender = MacSender(transport: transport, name: name, mode: mode,
                                quality: quality, displaySerial: Self.displaySerial(for: id),
                                identityOffset: identityOffset(for: id),
-                               awaitingWake: awaitingWake)
+                               awaitingWake: awaitingWake,
+                               interactiveWiFi: interactiveWiFi && target.isNetworkTarget)
         let session = DeviceSession(id: id, target: target, name: name, sender: sender)
         if case .wifi(let result) = target {
             session.wifiServiceName = serviceName(of: result)
@@ -908,6 +918,11 @@ final class SenderController: ObservableObject {
         sessions.removeAll()
         targets.forEach { connect(to: $0) }
         autoConnect()   // a rebuilt WiFi session may deserve its cable back
+    }
+
+    func restartWiFi() {
+        let affected = sessions.filter { $0.target.isNetworkTarget && !$0.onUSB && !$0.wired && !$0.failed }
+        for session in affected { retry(session) }
     }
 
     // MARK: - Device list (one row per physical device)
@@ -1098,7 +1113,7 @@ struct ContentView: View {
                             // session name was snapshotted at connect time,
                             // often before lockdown resolved the real name.
                             SessionRow(panel: panel, title: title, session: session,
-                                       controller: controller)
+                                       controller: controller, accessibility: permissions.accessibility)
                         } else {
                             HStack(alignment: .firstTextBaseline) {
                                 Circle()
@@ -1148,6 +1163,10 @@ struct ContentView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+
+                Toggle(panel.text("Low latency over Wi-Fi"), isOn: $controller.interactiveWiFi)
+                    .help(panel.text("Prioritize video and send waiting frames sooner. Keeps the selected quality. Reconnects Wi-Fi displays."))
+                    .onChange(of: controller.interactiveWiFi) { controller.restartWiFi() }
 
                 VStack(alignment: .leading, spacing: 4) {
                     Picker(panel.text("Show app in"), selection: $controller.presentation) {
@@ -1281,6 +1300,7 @@ struct SessionRow: View {
     let title: String
     @ObservedObject var session: DeviceSession
     let controller: SenderController
+    let accessibility: Bool
     @State private var confirmingShutdown = false
     @State private var choosingDisplaySize = false
 
@@ -1302,7 +1322,7 @@ struct SessionRow: View {
                 .frame(width: 9, height: 9)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                Text(verbatim: "\(panel.text(session.transportLabel)) · \(panel.status(session.status))")
+                Text(verbatim: "\(panel.text(session.transportLabel)) · \(panel.status(session.status, accessibility: accessibility))")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(2)

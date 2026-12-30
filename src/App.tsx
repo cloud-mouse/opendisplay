@@ -690,6 +690,8 @@ export default function App() {
               <p>本分支的 OpenDisplay Dev 支持手动连接。让手机和 Mac 连接同一 Wi-Fi，
               在手机的“设置与帮助”里查看本机 IPv4 地址。在 Mac 的“设备”下填入地址，
               点“通过 IP 连接”，再选择“扩展”。</p>
+              <p>如果拖动窗口时画面跟不上，可以保留“高清”并打开“Wi-Fi 低延迟”。
+              在手机上触控 Mac 还需要给 OpenDisplay Dev 开启辅助功能权限。</p>
             </details>
             <details>
               <summary>Why do I see the purple screen-recording indicator on my Mac?</summary>

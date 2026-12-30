@@ -79,7 +79,10 @@ final class MacSender: NSObject, SCStreamOutput, SCStreamDelegate {
         didSet { portal.setLink(connection, ready: connectionReady) }
     }
     private var virtualDisplay: VirtualDisplay?
-    private let queue = DispatchQueue(label: "sender.video")
+    private let queue: DispatchQueue
+    private let interactiveWiFi: Bool
+    // Read on the video queue, including after a live transport migration.
+    private var expediteFrames: Bool { interactiveWiFi && currentPathUsesWiFi }
 
     // The dial target. Written on `queue` only (after init): the controller
     // can migrate a live session between transports via switchTransport.
@@ -372,9 +375,10 @@ final class MacSender: NSObject, SCStreamOutput, SCStreamDelegate {
     // keyframe on — so keep the last frame around and re-encode it.
     private var lastPixelBuffer: CVPixelBuffer?
     private var lastCaptureAt = Date.distantPast
-    /// Debounced replay after encoder/send backpressure drops a frame.
-    /// At most one timer is active; each new drop resets the 30ms deadline.
+    /// One fallback for the latest unsubmitted capture, owned by queue.
     private var dropReplayTimer: DispatchSourceTimer?
+    private var replayGeneration: UInt64?
+    private var replayWaitingForCapacity = false
     #if DEBUG
     /// Settle refinement (#322 step 2, Debug-only experiment): once capture has been
     /// quiet for `refineIdleMs`, re-encode `lastPixelBuffer` for
@@ -393,7 +397,12 @@ final class MacSender: NSObject, SCStreamOutput, SCStreamDelegate {
 
     init(transport: SenderTransport, name: String, mode: CaptureMode,
          quality: StreamQuality = .best, displaySerial: UInt32 = 0x0001,
-         identityOffset: UInt32 = 0, awaitingWake: Bool = false) {
+         identityOffset: UInt32 = 0, awaitingWake: Bool = false,
+         interactiveWiFi: Bool = false) {
+        self.interactiveWiFi = interactiveWiFi
+        queue = interactiveWiFi
+            ? DispatchQueue(label: "sender.video", qos: .userInitiated)
+            : DispatchQueue(label: "sender.video")
         self.transport = transport
         self.endpointName = name
         self.mode = mode
@@ -469,20 +478,6 @@ final class MacSender: NSObject, SCStreamOutput, SCStreamDelegate {
                streamSelectionInputsChanged(from: info, to: latest) || canvasNeedsRebuild {
                 canvasNeedsRebuild = false
                 await reconfigure(latest)
-            }
-
-            // Touch back-channel (Milestone 3). Needs Accessibility trust;
-            // streaming works without it, so don't interrupt with a prompt —
-            // the permission panel's Grant button asks when the user is ready.
-            if !AXIsProcessTrusted() {
-                await status("Extending — grant Accessibility for touch input")
-                // Event posting is trust-checked per-post, so it starts working
-                // the moment the user grants — poll just to log/report it.
-                while !AXIsProcessTrusted() {
-                    try await Task.sleep(for: .seconds(2))
-                    if stopped { return }
-                }
-                Log.info("Accessibility permission granted — touch input live")
             }
         }
     }
@@ -1451,6 +1446,7 @@ final class MacSender: NSObject, SCStreamOutput, SCStreamDelegate {
         queue.async { [weak self] in
             self?.closeCursorChannel()
             self?.stopUpgradeProbing()
+            self?.cancelDropReplayTimer()
             self?.captureRecoveryWork?.cancel()
             self?.captureRecoveryWork = nil
             // Scheduled from hello handling, which runs on `queue` too.
@@ -1459,7 +1455,6 @@ final class MacSender: NSObject, SCStreamOutput, SCStreamDelegate {
         }
         invalidateEncoder()
         virtualDisplay = nil   // releasing it removes the display
-        cancelDropReplayTimer()
         #if DEBUG
         queue.async { [weak self] in self?.cancelSettleRefinement() }
         #endif
@@ -1793,6 +1788,7 @@ final class MacSender: NSObject, SCStreamOutput, SCStreamDelegate {
             let wired = !path.usesInterfaceType(.wifi) && !path.usesInterfaceType(.loopback)
                 && !path.usesInterfaceType(.cellular)
             currentPathUsesWiFi = path.usesInterfaceType(.wifi)
+            if expediteFrames { Log.info("interactive WiFi: video priority and deadline replay enabled") }
             let names = path.availableInterfaces.map(\.name).joined(separator: ",")
             Log.info("connection path to \(endpointName): \(names) wired=\(wired) direct=\(currentPathDirectLink)")
             // A Bonjour dial that lands on loopback went to a proxy on this
@@ -2042,6 +2038,9 @@ final class MacSender: NSObject, SCStreamOutput, SCStreamDelegate {
         // the dial: it connects to the proxy on loopback, the proxy can't
         // reach the device, and the session resets every few seconds.
         params.preferNoProxies = true
+        // Mark interactive video before dialing. Do not pin an interface,
+        // reduce the encoder budget or change the receiver's stream format.
+        if interactiveWiFi { params.serviceClass = .interactiveVideo }
         let conn = NWConnection(to: endpoint, using: params)
         connection = conn
         // A dial to a withdrawn Bonjour service (receiver asleep or app
@@ -2694,6 +2693,11 @@ final class MacSender: NSObject, SCStreamOutput, SCStreamDelegate {
             // periodic keyframes are off) — force an IDR on the next frame.
             Log.info("phone requested keyframe")
             needsKeyframe = true
+            // A static desktop might have no new captures. The normal
+            // watchdog only checks every two seconds.
+            if expediteFrames, lastPixelBuffer != nil, dropReplayTimer == nil {
+                scheduleDropReplayTimer(waitingForCapacity: false)
+            }
         case WireMessage.sleeping:
             // The device locked and is about to close on us. Hand the
             // session to the controller right away: it tears the virtual
@@ -2871,27 +2875,48 @@ final class MacSender: NSObject, SCStreamOutput, SCStreamDelegate {
     }
 
     /// Schedule (or reset) a one-shot replay of `lastPixelBuffer` after drops.
-    private func scheduleDropReplayTimer() {
-        dropReplayTimer?.cancel()
+    private func scheduleDropReplayTimer(waitingForCapacity: Bool = true) {
+        guard !stopped else { return }
+        let fast = expediteFrames
+        let generation = captureGenerationNow
+        // lastPixelBuffer already points to the newest capture. Keep the
+        // original wakeup when more frames arrive under backpressure.
+        if fast, waitingForCapacity, replayWaitingForCapacity,
+           replayGeneration == generation, dropReplayTimer != nil { return }
+        cancelDropReplayTimer()
         let timer = DispatchSource.makeTimerSource(queue: queue)
-        // A pacing drop may be the final changed capture frame. Retry after
-        // one selected frame interval so it is admitted without adding a
-        // fixed delay that is too short for slower receiver envelopes.
-        let framesPerSecond = activeStreamConfigurationSnapshot?.framesPerSecond ?? 60
-        let delay = max(1, Int(ceil(1_000 / Double(framesPerSecond))))
-        timer.schedule(deadline: .now() + .milliseconds(delay))
+        let now = CMClockGetTime(CMClockGetHostTimeClock()).seconds
+        pipelineLock.lock()
+        let delay = frameRateLimiter.replayDelay(at: now, waitingForCapacity: !fast || waitingForCapacity)
+        pipelineLock.unlock()
+        let milliseconds = max(1, Int(ceil(delay * 1_000)))
+        timer.schedule(deadline: .now() + .milliseconds(milliseconds))
         timer.setEventHandler { [weak self] in
             guard let self else { return }
-            self.dropReplayTimer = nil
+            self.cancelDropReplayTimer()
+            guard self.captureGenerationNow == generation else { return }
             self.replayLastFrameAfterDrop()
         }
-        timer.resume()
+        replayGeneration = generation
+        replayWaitingForCapacity = waitingForCapacity
         dropReplayTimer = timer
+        timer.resume()
+    }
+
+    // Encoder and socket completions are serialized with capture. Reuse
+    // only the latest pixels and re-enter the normal frame-rate gate.
+    private func capacityReturned() {
+        guard expediteFrames, replayWaitingForCapacity,
+              replayGeneration == captureGenerationNow, !isPipelineBackedUp() else { return }
+        cancelDropReplayTimer()
+        replayLastFrameAfterDrop()
     }
 
     private func cancelDropReplayTimer() {
         dropReplayTimer?.cancel()
         dropReplayTimer = nil
+        replayGeneration = nil
+        replayWaitingForCapacity = false
     }
 
     #if DEBUG
@@ -2992,7 +3017,7 @@ final class MacSender: NSObject, SCStreamOutput, SCStreamDelegate {
         guard shouldSubmitFrame(at: CMTimeGetSeconds(pts)) else {
             // Preserve the latest changed frame if capture goes idle before the
             // next admission slot; the existing replay path sends it later.
-            scheduleDropReplayTimer()
+            scheduleDropReplayTimer(waitingForCapacity: false)
             return
         }
         let deliveryGeneration = connectionGeneration
@@ -3022,6 +3047,7 @@ final class MacSender: NSObject, SCStreamOutput, SCStreamDelegate {
             var framed = Data("{\"cap\":\(capturedAtMs),\"snd\":\(sndMs)}".utf8)
             framed.append(frame.data)
             self.sendFramedOnQueue(framed)
+            self.capacityReturned()
         }
         switch submission {
         case .submitted:
@@ -3171,6 +3197,7 @@ final class MacSender: NSObject, SCStreamOutput, SCStreamDelegate {
         var frame = Data(bytes: &header, count: 4)
         frame.append(payload)
         pendingSends += 1
+        let deliveryGeneration = connectionGeneration
         connection.send(content: frame, completion: .contentProcessed { [weak self] error in
             guard let self else { return }
             self.pendingSends -= 1
@@ -3178,6 +3205,7 @@ final class MacSender: NSObject, SCStreamOutput, SCStreamDelegate {
                 Log.info("send error: \(error)")
                 return
             }
+            if self.connectionGeneration == deliveryGeneration { self.capacityReturned() }
             self.framesSent += 1
             self.bytesSent += frame.count
             // Report stats roughly once a second.

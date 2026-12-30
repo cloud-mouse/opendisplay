@@ -57,6 +57,38 @@ struct SenderPanelTests {
         let touch = "Extending — grant Accessibility for touch input"
         expect(zh.status(touch), "已扩展，开启辅助功能后可用触屏控制 Mac")
         expect(en.status(touch), touch)
+        let live = "Extending to Android phone (1080×1920)"
+        expect(zh.status(live, accessibility: false), zh.text(touch))
+        expect(zh.status(live, accessibility: true), "已扩展到 安卓手机 (1080×1920)")
+        expect(en.status(live, accessibility: false), touch)
+        expect(en.status(live, accessibility: true), live)
+        expect(en.status("Connection lost", accessibility: false), "Connection lost")
+        expect(en.status("Mirroring to iPad", accessibility: false), "Mirroring to iPad")
+        expect(zh.text("Low latency over Wi-Fi"), "Wi-Fi 低延迟")
+
+        // The retry path must never consume a slot before actual submission.
+        for fps in [24, 30, 55, 60, 120] {
+            var limiter = FrameRateLimiter(framesPerSecond: fps)
+            let interval = 1.0 / Double(fps)
+            precondition(limiter.replayDelay(at: 0, waitingForCapacity: false) == interval)
+            precondition(limiter.shouldSubmit(at: 0))
+            let halfway = interval / 2
+            precondition(!limiter.shouldSubmit(at: halfway))
+            precondition(limiter.replayDelay(at: halfway, waitingForCapacity: false) == halfway)
+            precondition(limiter.replayDelay(at: halfway, waitingForCapacity: true) == interval)
+            precondition(limiter.replayDelay(at: -100, waitingForCapacity: false) == interval)
+            precondition(limiter.replayDelay(at: .nan, waitingForCapacity: false) == interval)
+            precondition(limiter.replayDelay(at: interval, waitingForCapacity: false) == 0.001)
+            precondition(limiter.shouldSubmit(at: interval))
+            precondition(!limiter.shouldSubmit(at: interval))
+            checked += 10
+        }
+        let best = try VideoStreamConfiguration.make(
+            source: PixelSize(width: 1080, height: 1920), quality: .best, codec: "hevc",
+            receiverCapabilities: [VideoCapability(codec: "hevc", maxFrameRate: 60)])
+        precondition(best.encodedSize == PixelSize(width: 1080, height: 1920))
+        precondition(best.bitrate == 18_000_000 && best.framesPerSecond == 60 && best.codec == "hevc")
+        checked += 2
         expect(zh.text("Extend"), "扩展")
         print("Passed \(checked) checks for \(catalog.count) keys. System: \(system.text("Extend"))")
     }

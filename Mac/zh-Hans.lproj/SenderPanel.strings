@@ -115,3 +115,5 @@
 "Receiver’s local IPv4 address" = "接收端的局域网 IPv4 地址";
 "Connect by IP" = "通过 IP 连接";
 "Check the IPv4 address in Settings & Help on Android. Only connect to a device you trust." = "在安卓端的“设置与帮助”里查看 IPv4 地址。请只连接你信任的设备。";
+"Low latency over Wi-Fi" = "Wi-Fi 低延迟";
+"Prioritize video and send waiting frames sooner. Keeps the selected quality. Reconnects Wi-Fi displays." = "优先传输视频，减少等待时间。保持当前画质，切换时会重连无线副屏。";
